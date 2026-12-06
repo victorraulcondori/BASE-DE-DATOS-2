@@ -1,0 +1,7 @@
+USERID=facturafacil_owner/facturafacil2026@FREEPDB1
+SCHEMAS=facturafacil_owner
+DIRECTORY=DATA_PUMP_DIR
+DUMPFILE=facturafacil_oracle_live_%U.dmp
+LOGFILE=facturafacil_oracle_expdp.log
+COMPRESSION=ALL
+PARALLEL=2

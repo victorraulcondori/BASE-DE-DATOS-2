@@ -1,5 +1,5 @@
 -- ============================================================================
--- PROYECTO: FACTURAFÁCIL - CAPA RELACIONAL EN ORACLE DATABASE 19c / 23c
+-- PROYECTO: FACTURAFÁCIL - CAPA RELACIONAL EN ORACLE DATABASE 23c
 -- ARCHIVO: 4. Procedure_Functions.sql
 -- Procedimientos y Funciones PL/SQL - Asignación Individual por Integrante
 -- ============================================================================

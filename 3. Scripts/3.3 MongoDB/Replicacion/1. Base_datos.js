@@ -1,9 +1,9 @@
 // ============================================================================
-// PROYECTO FACTURAFÁCIL - CONFIGURACIÓN DE BASE DE DATOS MONGODB 8.2
+// PROYECTO FACTURAFÁCIL - CONFIGURACIÓN DE BASE DE DATOS MONGODB 7.0
+// ARCHIVO: 1. Base_datos.js
 // ============================================================================
 
 const dbName = "facturafacil_db";
-const conn = new Mongo();
-const db = conn.getDB(dbName);
+db = db.getSiblingDB(dbName);
 
-print(">>> Inicializando base de datos documental: " + db.getName());
+print(">>> Inicializando base de datos documental MongoDB 7.0: " + db.getName());

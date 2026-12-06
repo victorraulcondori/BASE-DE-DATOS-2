@@ -1,5 +1,5 @@
 -- ============================================================================
--- PROYECTO: FACTURAFÁCIL - CAPA RELACIONAL EN ORACLE DATABASE 19c / 23c
+-- PROYECTO: FACTURAFÁCIL - CAPA RELACIONAL EN ORACLE DATABASE 23c
 -- ARCHIVO: 1. Base_datos.sql
 -- ============================================================================
 
@@ -12,7 +12,7 @@ CREATE TABLESPACE ts_facturafacil
 
 -- 2. Creación del Esquema / Usuario Propietario
 CREATE USER facturafacil_owner 
-    IDENTIFIED BY "OraclePass2026!"
+    IDENTIFIED BY "facturafacil2026"
     DEFAULT TABLESPACE ts_facturafacil
     TEMPORARY TABLESPACE temp
     QUOTA UNLIMITED ON ts_facturafacil;

@@ -1,5 +1,5 @@
 // ============================================================================
-// 4. FUNCIONES OPERACIONALES Y PIPELINES DE AGREGACIÓN NATIVOS EN MONGODB 8.2
+// 4. FUNCIONES OPERACIONALES Y PIPELINES DE AGREGACIÓN NATIVOS EN MONGODB 7.0
 // Proyecto FacturaFácil - Modernización Arquitectónica
 // NOTA ARQUITECTÓNICA: Se reemplaza el almacenamiento obsoleto en db.system.js
 // por Pipelines de Agregación Nativos y Funciones Transaccionales Modernas.
@@ -107,7 +107,7 @@ function anularComprobantePago(idComprobante, motivoBaja, notaCreditoAsociada) {
   const res = db.comprobantes_xml_cdr.updateOne(
     { 
       id_comprobante: idComprobante, 
-      estado_sunat: { $in: ["ACEPTADO", "OBSERVADO", "PENDIENTE"] } 
+      estado_sunat: { $in: ["ACEPTADO", "OBSERVADO", "PENDIENTE_ENVIO"] } 
     },
     { 
       $set: { 

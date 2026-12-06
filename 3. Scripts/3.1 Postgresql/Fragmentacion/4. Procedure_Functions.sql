@@ -1,5 +1,5 @@
 -- ============================================================================
--- 4. PROCEDIMIENTOS ALMACENADOS Y FUNCIONES TRIBUTARIAS EN POSTGRESQL 18
+-- 4. PROCEDIMIENTOS ALMACENADOS Y FUNCIONES TRIBUTARIAS EN POSTGRESQL 16
 -- Proyecto FacturaFácil - Asignación Individual por Integrante de Equipo
 -- ============================================================================
 
@@ -20,7 +20,10 @@ DECLARE
     v_digito_real INT;
     i INT;
 BEGIN
-    IF LENGTH(p_ruc) <> 11 OR (SUBSTRING(p_ruc FROM 1 FOR 2) NOT IN ('10', '15', '17', '20')) THEN
+    IF p_ruc IS NULL OR LENGTH(p_ruc) <> 11 OR p_ruc !~ '^[0-9]{11}$' THEN
+        RETURN FALSE;
+    END IF;
+    IF SUBSTRING(p_ruc FROM 1 FOR 2) NOT IN ('10', '15', '17', '20') THEN
         RETURN FALSE;
     END IF;
 
@@ -61,11 +64,13 @@ LANGUAGE plpgsql AS $$
 DECLARE
     v_ultimo_correlativo INT;
 BEGIN
-    -- Bloqueo consultivo de correlativo para evitar colisiones en alta concurrencia
+    -- Bloqueo transaccional consultivo por (tenant, tipo, serie) para evitar colisiones
+    PERFORM pg_advisory_xact_lock(p_id_tenant, hashtext(p_tipo_cpe || '-' || p_serie));
+
     SELECT COALESCE(MAX(correlativo), 0) + 1 INTO v_ultimo_correlativo
     FROM comprobante_pago
-    WHERE id_tenant = p_id_tenant 
-      AND tipo_comprobante = p_tipo_cpe 
+    WHERE id_tenant = p_id_tenant
+      AND tipo_comprobante = p_tipo_cpe
       AND serie = p_serie;
 
     INSERT INTO comprobante_pago (
@@ -77,7 +82,6 @@ BEGIN
     );
 
     p_nuevo_correlativo := v_ultimo_correlativo;
-    COMMIT;
 END;
 $$;
 
@@ -88,30 +92,35 @@ $$;
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_conciliacion_tributaria_diaria(
     p_id_tenant INT,
-    p_fecha DATE
+    p_fecha DATE,
+    INOUT p_total_cpe INT DEFAULT 0,
+    INOUT p_monto_total NUMERIC DEFAULT 0.00,
+    INOUT p_igv_total NUMERIC DEFAULT 0.00
 )
 LANGUAGE plpgsql AS $$
-DECLARE
-    v_total_cpe INT;
-    v_total_gravado NUMERIC;
-    v_total_igv NUMERIC;
 BEGIN
-    SELECT COUNT(*), COALESCE(SUM(total_gravado), 0), COALESCE(SUM(total_igv), 0)
-    INTO v_total_cpe, v_total_gravado, v_total_igv
+    SELECT
+        COUNT(*),
+        COALESCE(SUM(total_venta), 0.00),
+        COALESCE(SUM(total_igv), 0.00)
+    INTO
+        p_total_cpe, p_monto_total, p_igv_total
     FROM comprobante_pago
-    WHERE id_tenant = p_id_tenant AND fecha_emision = p_fecha AND estado_sunat = 'ACEPTADO';
+    WHERE id_tenant = p_id_tenant
+      AND fecha_emision = p_fecha
+      AND estado_sunat = 'ACEPTADO';
 
     RAISE NOTICE '=== CONCILIACION FISCAL [%] ===', p_fecha;
-    RAISE NOTICE 'Total Comprobantes Aceptados : %', v_total_cpe;
-    RAISE NOTICE 'Base Imponible Total Ventas  : S/ %', v_total_gravado;
-    RAISE NOTICE 'Total IGV Fiscal Recaudado   : S/ %', v_total_igv;
+    RAISE NOTICE 'Total Comprobantes Aceptados : %', p_total_cpe;
+    RAISE NOTICE 'Monto Total Facturado (PEN)  : S/ %', p_monto_total;
+    RAISE NOTICE 'Total IGV Fiscal Recaudado   : S/ %', p_igv_total;
 END;
 $$;
 
 -- ----------------------------------------------------------------------------
 -- PROCEDIMIENTO 4: Anulación Formal de CPE y Registro de Baja Tributaria
 -- Responsable: Quispe Rodriguez, Jean Pierre - Cód. U24271984
--- Justificación: Ejecuta anulación atómica de comprobante emitido respetando plazos SUNAT
+-- Justificación: Ejecuta anulación atómica respetando poda de partición por fecha
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE sp_anular_comprobante_pago(
     p_id_tenant INT,
@@ -127,12 +136,12 @@ DECLARE
     v_fecha_emision DATE;
     v_estado_actual VARCHAR;
 BEGIN
-    SELECT id_comprobante, fecha_emision, estado_sunat 
+    SELECT id_comprobante, fecha_emision, estado_sunat
     INTO v_id_comprobante, v_fecha_emision, v_estado_actual
     FROM comprobante_pago
-    WHERE id_tenant = p_id_tenant 
-      AND tipo_comprobante = p_tipo_cpe 
-      AND serie = p_serie 
+    WHERE id_tenant = p_id_tenant
+      AND tipo_comprobante = p_tipo_cpe
+      AND serie = p_serie
       AND correlativo = p_correlativo;
 
     IF NOT FOUND THEN
@@ -148,12 +157,11 @@ BEGIN
     -- Actualización directa con poda de partición (Partition Pruning por fecha_emision)
     UPDATE comprobante_pago
     SET estado_sunat = 'ANULADO'
-    WHERE id_comprobante = v_id_comprobante 
+    WHERE id_comprobante = v_id_comprobante
       AND fecha_emision = v_fecha_emision;
 
-    p_resultado := FORMAT('EXITO: Comprobante %s-%s N° %s anulado correctamente. Motivo: %s', 
+    p_resultado := FORMAT('EXITO: Comprobante %s-%s N° %s anulado correctamente. Motivo: %s',
                           p_tipo_cpe, p_serie, p_correlativo, p_motivo_baja);
-    COMMIT;
 END;
 $$;
 
@@ -173,7 +181,7 @@ DECLARE
     v_total_esperado NUMERIC;
     v_conteo INT := 0;
 BEGIN
-    FOR v_cpe IN 
+    FOR v_cpe IN
         SELECT id_comprobante, tipo_comprobante, serie, correlativo, total_gravado, total_igv, total_venta
         FROM comprobante_pago
         WHERE id_tenant = p_id_tenant

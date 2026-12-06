@@ -1,5 +1,5 @@
 -- ============================================================================
--- 7. RUTINA DE RESPALDO Y RESTAURACIÓN EN APACHE CASSANDRA 5.0
+-- 7. RUTINA DE RESPALDO Y RESTAURACIÓN EN APACHE CASSANDRA 4.1
 -- ============================================================================
 
 -- COMANDO 1: Snapshot de SSTables en frío con nodetool (Ejecutar en terminal):

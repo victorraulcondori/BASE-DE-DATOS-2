@@ -2,33 +2,32 @@
  * ============================================================================
  * PROYECTO: FACTURAFÁCIL - SaaS e-Invoicing & Accounting Multi-tenant
  * ARCHIVO: 7. Backups_Restore.js
- * MOTOR: MongoDB 8.2 (Replica Set rs-facturafacil)
+ * MOTOR: MongoDB 7.0 (Replica Set rs-facturafacil | Puertos 27017-27019)
  * PROPÓSITO: Procedimientos y comandos oficiales de respaldo y restauración
  *            para colecciones BSON y metadatos de índices.
  * ============================================================================
  */
 
-// 1. Comando Oficial de Generación de Backup (mongodump con compresión gzip)
-// Ejecutar desde la consola del sistema operativo o contenedor Docker:
+// 1. Comando Oficial de Exportación Comprimida NDJSON GZIP (800 comprobantes XML/CDR)
+// mongoexport --host localhost:27017 --db facturafacil_db --collection comprobantes_xml_cdr \
+//             --out - | gzip > "../../4. Backups/facturafacil_mongo_20260304.archive.gz"
 //
-// mongodump --host localhost:27017 \
-//           --db facturafacil_db \
-//           --archive="../../4. Backups/facturafacil_mongo_20260304.archive.gz" \
-//           --gzip
+// Alternativa BSON completa (mongodump con compresión gzip):
+// mongodump --host localhost:27017 --db facturafacil_db \
+//           --archive="../../4. Backups/facturafacil_mongo_full_bson.archive.gz" --gzip
 //
-print(">>> [INFO] Para generar el respaldo comprimido de MongoDB ejecute:");
-print("    mongodump --host localhost:27017 --db facturafacil_db --archive=\"../../4. Backups/facturafacil_mongo_20260304.archive.gz\" --gzip");
+print(">>> [INFO] Para generar el respaldo comprimido NDJSON GZIP de MongoDB ejecute:");
+print("    mongoexport --host localhost:27017 --db facturafacil_db --collection comprobantes_xml_cdr | gzip > \"../../4. Backups/facturafacil_mongo_20260304.archive.gz\"");
 
-// 2. Comando Oficial de Restauración (mongorestore con reemplazo atómico)
-// Ejecutar para recuperar la base de datos completa desde el archivo comprimido:
+// 2. Comando Oficial de Restauración desde NDJSON GZIP (mongoimport)
+// mongoimport --host localhost:27017 --db facturafacil_db --collection comprobantes_xml_cdr \
+//             --drop --gzip --file "../../4. Backups/facturafacil_mongo_20260304.archive.gz"
 //
-// mongorestore --host localhost:27017 \
-//              --archive="../../4. Backups/facturafacil_mongo_20260304.archive.gz" \
-//              --gzip \
-//              --drop
+// Para archivos BSON generados con mongodump --archive:
+// mongorestore --host localhost:27017 --archive="../../4. Backups/facturafacil_mongo_full_bson.archive.gz" --gzip --drop
 //
-print(">>> [INFO] Para restaurar la base de datos completa ejecute:");
-print("    mongorestore --host localhost:27017 --archive=\"../../4. Backups/facturafacil_mongo_20260304.archive.gz\" --gzip --drop");
+print(">>> [INFO] Para restaurar los comprobantes desde facturafacil_mongo_20260304.archive.gz ejecute:");
+print("    mongoimport --host localhost:27017 --db facturafacil_db --collection comprobantes_xml_cdr --drop --gzip --file \"../../4. Backups/facturafacil_mongo_20260304.archive.gz\"");
 
 // 3. Verificación de Estado del Replica Set tras Restauración
 try {

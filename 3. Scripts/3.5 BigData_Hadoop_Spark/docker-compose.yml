@@ -1,0 +1,117 @@
+# ============================================================================
+# CLUSTER BIG DATA INDEPENDIENTE — HADOOP HDFS 3.2 + APACHE SPARK 3.3
+# Proyecto FacturaFácil SaaS (Base de Datos II — UTP)
+# Uso standalone o acoplado a la red ff-network
+# ============================================================================
+
+networks:
+  ff-net:
+    name: ff-network
+    driver: bridge
+
+volumes:
+  hadoop_namenode_data:
+  hadoop_datanode_data:
+
+services:
+  ff-namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: ff-namenode
+    hostname: namenode
+    restart: unless-stopped
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    env_file:
+      - ./hadoop.env
+    environment:
+      CLUSTER_NAME: facturafacil-cluster
+    volumes:
+      - hadoop_namenode_data:/hadoop/dfs/name
+    networks:
+      ff-net:
+        aliases:
+          - namenode
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9870/jmx?qry=Hadoop:service=NameNode,name=NameNodeStatus >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  ff-datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: ff-datanode
+    hostname: ff-datanode
+    restart: unless-stopped
+    depends_on:
+      ff-namenode:
+        condition: service_healthy
+    ports:
+      - "9864:9864"
+    env_file:
+      - ./hadoop.env
+    volumes:
+      - hadoop_datanode_data:/hadoop/dfs/data
+    networks:
+      ff-net:
+        aliases:
+          - datanode
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9864/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  ff-spark-master:
+    image: bde2020/spark-master:3.3.0-hadoop3.3
+    container_name: ff-spark-master
+    hostname: ff-spark-master
+    restart: unless-stopped
+    depends_on:
+      ff-namenode:
+        condition: service_healthy
+      ff-datanode:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+    environment:
+      INIT_DAEMON_STEP: "false"
+    volumes:
+      - ./jars:/opt/spark/jars:ro
+      - ./:/spark-scripts:ro
+    networks:
+      - ff-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/json/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  ff-spark-worker:
+    image: bde2020/spark-worker:3.3.0-hadoop3.3
+    container_name: ff-spark-worker
+    hostname: ff-spark-worker
+    restart: unless-stopped
+    depends_on:
+      ff-spark-master:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      SPARK_MASTER: spark://ff-spark-master:7077
+      SPARK_WORKER_MEMORY: 1G
+    volumes:
+      - ./jars:/opt/spark/jars:ro
+      - ./:/spark-scripts:ro
+    networks:
+      - ff-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
